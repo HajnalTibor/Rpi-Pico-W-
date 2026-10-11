@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="hu">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pico Relé Vezérlő</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            margin: 20px 12px;
+            background-color: #f0f0f0;
+            color: #333;
+        }
+
+        h1 {
+            margin-bottom: 5px;
+        }
+
+        p {
+            font-size: 16px;
+            color: #666;
+            margin-top: 0;
+        }
+
+        .status-bar {
+            background-color: #e0e0e0;
+            display: inline-block;
+            padding: 10px 15px;
+            border-radius: 12px;
+            font-size: 14px;
+            margin-bottom: 10px;
+            font-weight: bold;
+            line-height: 1.8;
+        }
+
+        .detail-bar {
+            max-width: 620px;
+            margin: 0 auto 18px;
+            font-size: 13px;
+            color: #555;
+            line-height: 1.6;
+        }
+
+        .switch-container {
+            margin-top: 12px;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 60px;
+            height: 34px;
+            vertical-align: middle;
+            margin-left: 10px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .2s;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 26px;
+            width: 26px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .2s;
+        }
+
+        input:checked+.slider {
+            background-color: #2196F3;
+        }
+
+        input:focus+.slider {
+            box-shadow: 0 0 1px #2196F3;
+        }
+
+        input:disabled+.slider {
+            opacity: .55;
+            cursor: not-allowed;
+        }
+
+        input:checked+.slider:before {
+            transform: translateX(26px);
+        }
+
+        .slider.round {
+            border-radius: 34px;
+        }
+
+        .slider.round:before {
+            border-radius: 50%;
+        }
+
+        .schedule-box {
+            background: white;
+            max-width: 480px;
+            margin: 25px auto;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .save-btn {
+            background-color: #2196F3;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            font-size: 16px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 15px;
+            font-weight: bold;
+        }
+
+        .save-btn:hover {
+            background-color: #0b7dda;
+        }
+
+        .save-btn:disabled {
+            opacity: .6;
+            cursor: not-allowed;
+        }
+
+        .stop-btn {
+            background-color: #d9534f;
+            color: white;
+            border: none;
+            padding: 10px 18px;
+            font-size: 14px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-left: 10px;
+            font-weight: bold;
+            display: none;
+        }
+
+        .stop-btn:hover {
+            background-color: #c9302c;
+        }
+
+        .running-badge {
+            color: #d9534f;
+            font-weight: bold;
+        }
+
+        .error {
+            color: #b00020;
+        }
+
+        .ok {
+            color: #237804;
+        }
+
+        input[type="number"] {
+            padding: 6px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>Pico Relé Vezérlő</h1>
+    <p>Helyi webserver modul</p>
+
+    <div class="status-bar">
+        Pico idő: <span id="picoTime">--:--:--</span> |
+        Státusz: <span id="systemStatus">Betöltés...</span>
+        <button id="stopBtn" class="stop-btn" onclick="stopIrrigation()">Vész Leállítás</button>
+    </div>
+
+    <div class="detail-bar">
+        <span id="activeZone">Aktív kör: nincs</span> |
+        <span id="remainingTime">Hátralévő idő: --:--</span><br>
+        <span id="wifiState">Wi-Fi: --</span> |
+        <span id="timeSyncState">Időszinkron: --</span> |
+        <span id="uptime">Üzemidő: --</span>
+    </div>
+
+    <div id="relayControls">
+        <div class="switch-container"><span>Első kör:</span><label class="switch"><input type="checkbox" id="relay1"
+                    onchange="toggleRelay('relay1', this)"><span class="slider round"></span></label></div>
+        <div class="switch-container"><span>Második kör:</span><label class="switch"><input type="checkbox" id="relay2"
+                    onchange="toggleRelay('relay2', this)"><span class="slider round"></span></label></div>
+        <div class="switch-container"><span>Harmadik kör:</span><label class="switch"><input type="checkbox" id="relay3"
+                    onchange="toggleRelay('relay3', this)"><span class="slider round"></span></label></div>
+        <div class="switch-container"><span>Negyedik kör:</span><label class="switch"><input type="checkbox" id="relay4"
+                    onchange="toggleRelay('relay4', this)"><span class="slider round"></span></label></div>
+        <div class="switch-container"><span>Ötödik kör:</span><label class="switch"><input type="checkbox" id="relay5"
+                    onchange="toggleRelay('relay5', this)"><span class="slider round"></span></label></div>
+        <div class="switch-container"><span>Hatodik kör:</span><label class="switch"><input type="checkbox" id="relay6"
+                    onchange="toggleRelay('relay6', this)"><span class="slider round"></span></label></div>
+        <div class="switch-container"><span>Hetedik kör:</span><label class="switch"><input type="checkbox" id="relay7"
+                    onchange="toggleRelay('relay7', this)"><span class="slider round"></span></label></div>
+        <div class="switch-container"><span>Nyolcadik kör:</span><label class="switch"><input type="checkbox"
+                    id="relay8" onchange="toggleRelay('relay8', this)"><span class="slider round"></span></label></div>
+    </div>
+
+    <div class="schedule-box">
+        <h3>Automata Időzítés Beállítása</h3>
+        <div>
+            <label><strong>Kezdési idő:</strong></label><br>
+            <input type="number" id="startHour" min="0" max="23" value="8" style="width:50px;"> :
+            <input type="number" id="startMin" min="0" max="59" value="0" style="width:50px;"> óra
+        </div>
+        <br>
+        <div>
+            <label><strong>Körök időtartama:</strong></label><br>
+            <input type="number" id="duration" min="1" max="120" value="15" style="width:60px;"> perc / kör
+        </div>
+        <br>
+        <div>
+            <strong>Napok:</strong><br>
+            <label><input type="checkbox" class="day-check" value="0"> H</label>
+            <label><input type="checkbox" class="day-check" value="1"> K</label>
+            <label><input type="checkbox" class="day-check" value="2"> Sz</label>
+            <label><input type="checkbox" class="day-check" value="3"> Cs</label>
+            <label><input type="checkbox" class="day-check" value="4"> P</label>
+            <label><input type="checkbox" class="day-check" value="5"> Szo</label>
+            <label><input type="checkbox" class="day-check" value="6"> V</label>
+        </div>
+        <br>
+        <div>
+            <strong>Öntözésben részt vevő körök:</strong><br>
+            <label><input type="checkbox" class="relay-check" value="relay1"> 1. kör</label>
+            <label><input type="checkbox" class="relay-check" value="relay2"> 2. kör</label>
+            <label><input type="checkbox" class="relay-check" value="relay3"> 3. kör</label>
+            <label><input type="checkbox" class="relay-check" value="relay4"> 4. kör</label><br>
+            <label><input type="checkbox" class="relay-check" value="relay5"> 5. kör</label>
+            <label><input type="checkbox" class="relay-check" value="relay6"> 6. kör</label>
+            <label><input type="checkbox" class="relay-check" value="relay7"> 7. kör</label>
+            <label><input type="checkbox" class="relay-check" value="relay8"> 8. kör</label>
+        </div>
+        <br>
+        <button id="saveBtn" class="save-btn" onclick="saveSchedule()">Időzítés Mentése</button>
+    </div>
+
+    <script>
+        let configLoaded = false;
+        let localTime = null;
+        let requestInProgress = false;
+
+        function formatDuration(seconds) {
+            seconds = Math.max(0, Number(seconds) || 0);
+            const h = Math.floor(seconds / 3600);
+            const m = Math.floor((seconds % 3600) / 60);
+            const s = seconds % 60;
+            return h > 0
+                ? `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+                : `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        function formatUptime(seconds) {
+            seconds = Math.max(0, Number(seconds) || 0);
+            const days = Math.floor(seconds / 86400);
+            const hours = Math.floor((seconds % 86400) / 3600);
+            const mins = Math.floor((seconds % 3600) / 60);
+            return days > 0 ? `${days} nap ${hours} óra` : `${hours} óra ${mins} perc`;
+        }
+
+        setInterval(() => {
+            if (localTime) {
+                localTime.setSeconds(localTime.getSeconds() + 1);
+                const h = String(localTime.getHours()).padStart(2, '0');
+                const m = String(localTime.getMinutes()).padStart(2, '0');
+                const s = String(localTime.getSeconds()).padStart(2, '0');
+                document.getElementById('picoTime').innerText = `${h}:${m}:${s}`;
+            }
+        }, 1000);
+
+        async function apiFetch(url, options = {}) {
+            const response = await fetch(url, options);
+            let data = null;
+            try {
+                data = await response.json();
+            } catch (_) {
+                data = {};
+            }
+
+            if (!response.ok) {
+                throw new Error(data.error || `HTTP ${response.status}`);
+            }
+            return data;
+        }
+
+        async function updateStatus() {
+            try {
+                const data = await apiFetch('/status');
+
+                if (data.pico_time && data.pico_time !== '--:--:--') {
+                    const parts = data.pico_time.split(':');
+                    localTime = new Date();
+                    localTime.setHours(Number(parts[0]), Number(parts[1]), Number(parts[2]), 0);
+                } else {
+                    localTime = null;
+                    document.getElementById('picoTime').innerText = '--:--:--';
+                }
+
+                const stopBtn = document.getElementById('stopBtn');
+                const statusEl = document.getElementById('systemStatus');
+
+                if (data.is_running) {
+                    statusEl.innerHTML = '<span class="running-badge">AUTOMATA ÖNTÖZÉS</span>';
+                } else if (data.watering_active) {
+                    statusEl.innerHTML = '<span class="running-badge">KÉZI ÖNTÖZÉS</span>';
+                } else {
+                    statusEl.innerText = 'Készenlét';
+                }
+
+                stopBtn.style.display = data.watering_active ? 'inline-block' : 'none';
+
+                for (const relayName in data.relays) {
+                    const el = document.getElementById(relayName);
+                    if (el) {
+                        el.checked = data.relays[relayName] === 1;
+                        // Automata futás közben a relékapcsolást tiltjuk; vészleállítás továbbra is elérhető.
+                        el.disabled = Boolean(data.is_running);
+                    }
+                }
+
+                document.getElementById('activeZone').innerText = `Aktív kör: ${data.active_relay || 'nincs'}`;
+                document.getElementById('remainingTime').innerText = data.is_running
+                    ? `Hátralévő idő: ${formatDuration(data.remaining_seconds)}`
+                    : 'Hátralévő idő: --:--';
+
+                const wifiEl = document.getElementById('wifiState');
+                wifiEl.innerText = data.wifi_connected ? `Wi-Fi: OK (${data.ip_address})` : 'Wi-Fi: nincs kapcsolat';
+                wifiEl.className = data.wifi_connected ? 'ok' : 'error';
+
+                const timeEl = document.getElementById('timeSyncState');
+                timeEl.innerText = data.time_synced
+                    ? 'Időszinkron: OK'
+                    : (data.rtc_valid ? 'Időszinkron: RTC használatban' : 'Időszinkron: HIBA');
+                timeEl.className = data.rtc_valid ? 'ok' : 'error';
+
+                document.getElementById('uptime').innerText = `Üzemidő: ${formatUptime(data.uptime_seconds)}`;
+
+                if (!configLoaded && data.config) {
+                    document.getElementById('startHour').value = data.config.start_hour ?? 8;
+                    document.getElementById('startMin').value = data.config.start_minute ?? 0;
+                    document.getElementById('duration').value = data.config.duration_minutes ?? 15;
+
+                    document.querySelectorAll('.day-check').forEach(cb => {
+                        cb.checked = Array.isArray(data.config.days) && data.config.days.includes(Number(cb.value));
+                    });
+
+                    document.querySelectorAll('.relay-check').forEach(cb => {
+                        cb.checked = Array.isArray(data.config.active_relays) && data.config.active_relays.includes(cb.value);
+                    });
+
+                    configLoaded = true;
+                }
+            } catch (err) {
+                document.getElementById('systemStatus').innerHTML = '<span class="error">NINCS KAPCSOLAT A PICO-VAL</span>';
+                console.log('Lekérdezési hiba:', err);
+            }
+        }
+
+        async function toggleRelay(relayName, element) {
+            if (requestInProgress) {
+                await updateStatus();
+                return;
+            }
+
+            requestInProgress = true;
+            const desiredState = element.checked;
+            element.disabled = true;
+
+            try {
+                await apiFetch('/api/relay', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ relay: relayName, state: desiredState })
+                });
+            } catch (err) {
+                alert(`A relé kapcsolása sikertelen: ${err.message}`);
+            } finally {
+                requestInProgress = false;
+                await updateStatus();
+            }
+        }
+
+        async function stopIrrigation() {
+            const button = document.getElementById('stopBtn');
+            button.disabled = true;
+
+            try {
+                const result = await apiFetch('/api/stop', { method: 'POST' });
+                const stillOn = Object.values(result.relays || {}).some(v => v === 1);
+
+                if (stillOn || result.ok !== true) {
+                    throw new Error('A Pico nem igazolta vissza, hogy minden relé kikapcsolt.');
+                }
+
+                alert('Vészleállítás sikeres: minden relé kikapcsolva.');
+            } catch (err) {
+                alert(`Vészleállítási hiba: ${err.message}`);
+            } finally {
+                button.disabled = false;
+                await updateStatus();
+            }
+        }
+
+        async function saveSchedule() {
+            const hour = Number(document.getElementById('startHour').value);
+            const minute = Number(document.getElementById('startMin').value);
+            const duration = Number(document.getElementById('duration').value);
+
+            if (!Number.isInteger(hour) || hour < 0 || hour > 23) {
+                alert('A kezdési óra 0 és 23 közötti egész szám legyen.');
+                return;
+            }
+            if (!Number.isInteger(minute) || minute < 0 || minute > 59) {
+                alert('A kezdési perc 0 és 59 közötti egész szám legyen.');
+                return;
+            }
+            if (!Number.isInteger(duration) || duration < 1 || duration > 120) {
+                alert('Az időtartam 1 és 120 perc közötti egész szám legyen.');
+                return;
+            }
+
+            const days = Array.from(document.querySelectorAll('.day-check:checked')).map(cb => Number(cb.value));
+            const activeRelays = Array.from(document.querySelectorAll('.relay-check:checked')).map(cb => cb.value);
+
+            const saveBtn = document.getElementById('saveBtn');
+            saveBtn.disabled = true;
+
+            try {
+                await apiFetch('/api/schedule', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        days,
+                        start_hour: hour,
+                        start_minute: minute,
+                        duration_minutes: duration,
+                        active_relays: activeRelays
+                    })
+                });
+
+                configLoaded = false;
+                if (days.length === 0 || activeRelays.length === 0) {
+                    alert('Időzítő kikapcsolva; kézi vezérlés marad aktív.');
+                } else {
+                    alert('Időzítés sikeresen elmentve és aktiválva.');
+                }
+                await updateStatus();
+            } catch (err) {
+                alert(`Hiba a mentés során: ${err.message}`);
+            } finally {
+                saveBtn.disabled = false;
+            }
+        }
+
+        updateStatus();
+        setInterval(updateStatus, 4000);
+    </script>
+</body>
+
+</html>
